@@ -1,0 +1,21 @@
+{
+  "model_name": "hist_gbm",
+  "comparison_complete": true,
+  "forecast_start": "2027-01-01",
+  "forecast_end": "2027-03-01",
+  "horizon_days": 60,
+  "total_skus": 100,
+  "total_predicted_units": 103522.0,
+  "dead_stock_check": {
+    "zero_recent_sales_skus": 16,
+    "mean_forecast_below_1": 0
+  },
+  "assumptions": {
+    "price": "Trailing 30-day SKU averages for price and competitor pricing",
+    "weather": "Historical mode by season",
+    "promotion_discount_epidemic": "All zero",
+    "interval": "z * holdout residual std * (1 + 0.01 * (h - 1)); no horizon growth for zero-recent-sales SKUs",
+    "confidence_z": 1.645,
+    "fallback": "Global holdout RMSE when SKU residual std is unavailable"
+  }
+}

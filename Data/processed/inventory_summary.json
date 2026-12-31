@@ -1,0 +1,37 @@
+{
+  "total_skus": 100,
+  "total_inventory_value": 1961451.52,
+  "health_counts": {
+    "Dead Stock": 16,
+    "Stockout Risk": 18,
+    "Low Stock": 1,
+    "Overstock": 16,
+    "Healthy": 49
+  },
+  "at_risk_skus": 18,
+  "dead_stock_capital": 82775.18,
+  "overstock_capital": 759010.84,
+  "total_idle_capital": 841786.02,
+  "total_suggested_order_units": 12446,
+  "total_suggested_order_cost": 385696.55,
+  "abc_breakdown": {
+    "A": {
+      "sku_count": 22,
+      "revenue_share_pct": 79.28
+    },
+    "B": {
+      "sku_count": 39,
+      "revenue_share_pct": 15.68
+    },
+    "C": {
+      "sku_count": 39,
+      "revenue_share_pct": 5.04
+    }
+  },
+  "service_level": 0.95,
+  "model_name": "hist_gbm",
+  "comparison_complete": true,
+  "forecast_accuracy_pct": 82.716,
+  "inventory_turnover_note": "Annualized last 90 days of units sold divided by max(current stock, 1).",
+  "order_cost_note": "Suggested units multiplied by unit cost, excluding fixed ordering costs."
+}

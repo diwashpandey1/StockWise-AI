@@ -1,0 +1,138 @@
+{
+  "comparison_complete": true,
+  "missing_models": [],
+  "split_date": "2026-11-01",
+  "test_days": 60,
+  "seed": 42,
+  "train_rows": 64200,
+  "test_rows": 6000,
+  "train_date_min": "2025-01-29",
+  "train_date_max": "2026-11-01",
+  "test_date_min": "2026-11-02",
+  "test_date_max": "2026-12-31",
+  "metrics": {
+    "baseline_ma28": {
+      "mae": 5.12,
+      "rmse": 8.027,
+      "r2": 0.8429,
+      "mape_pct": 26.662,
+      "wape_pct": 22.645,
+      "forecast_accuracy_pct": 77.355,
+      "bias_pct": -3.789
+    },
+    "baseline_lag7": {
+      "mae": 6.311,
+      "rmse": 9.836,
+      "r2": 0.7641,
+      "mape_pct": 33.671,
+      "wape_pct": 27.915,
+      "forecast_accuracy_pct": 72.085,
+      "bias_pct": -1.9
+    },
+    "ridge": {
+      "mae": 4.874,
+      "rmse": 6.454,
+      "r2": 0.8985,
+      "mape_pct": 24.11,
+      "wape_pct": 21.56,
+      "forecast_accuracy_pct": 78.44,
+      "bias_pct": 5.631
+    },
+    "hist_gbm": {
+      "mae": 3.908,
+      "rmse": 5.199,
+      "r2": 0.9341,
+      "mape_pct": 21.642,
+      "wape_pct": 17.284,
+      "forecast_accuracy_pct": 82.716,
+      "bias_pct": 2.356
+    },
+    "xgboost": {
+      "mae": 11.048,
+      "rmse": 21.722,
+      "r2": -0.1504,
+      "mape_pct": 21.679,
+      "wape_pct": 48.866,
+      "forecast_accuracy_pct": 51.134,
+      "bias_pct": 34.179
+    }
+  },
+  "best_model": "hist_gbm",
+  "rmse_improvement_pct": {
+    "baseline_ma28": 35.231,
+    "baseline_lag7": 47.143
+  },
+  "active_rows_comparison": {
+    "hist_gbm": {
+      "mae": 4.236,
+      "rmse": 5.571,
+      "r2": 0.9167,
+      "mape_pct": 21.642,
+      "wape_pct": 15.74,
+      "forecast_accuracy_pct": 84.26,
+      "bias_pct": 0.812
+    },
+    "baseline_ma28": {
+      "mae": 5.984,
+      "rmse": 8.743,
+      "r2": 0.7947,
+      "mape_pct": 26.662,
+      "wape_pct": 22.231,
+      "forecast_accuracy_pct": 77.769,
+      "bias_pct": -4.203
+    }
+  },
+  "top_features": [
+    {
+      "feature": "rolling_mean_14",
+      "importance": 6.808259472083462,
+      "rank": 1
+    },
+    {
+      "feature": "rolling_mean_28",
+      "importance": 5.3871193070542684,
+      "rank": 2
+    },
+    {
+      "feature": "rolling_mean_7",
+      "importance": 3.242088002532734,
+      "rank": 3
+    },
+    {
+      "feature": "promotion",
+      "importance": 1.952165972239115,
+      "rank": 4
+    },
+    {
+      "feature": "day_of_week",
+      "importance": 0.8447614016844582,
+      "rank": 5
+    },
+    {
+      "feature": "competitor_pricing",
+      "importance": 0.5663594900060875,
+      "rank": 6
+    },
+    {
+      "feature": "weather_condition",
+      "importance": 0.4467729846189812,
+      "rank": 7
+    },
+    {
+      "feature": "store_id",
+      "importance": 0.30375864117413975,
+      "rank": 8
+    },
+    {
+      "feature": "rolling_7_to_28_ratio",
+      "importance": 0.22222982153545434,
+      "rank": 9
+    },
+    {
+      "feature": "lag_28",
+      "importance": 0.12868617218702472,
+      "rank": 10
+    }
+  ],
+  "evaluation_note": "Rolling one-day forecasts use observed prior sales, including prior holdout days. Model selection uses this holdout, so its score is not an independent final estimate."
+}
