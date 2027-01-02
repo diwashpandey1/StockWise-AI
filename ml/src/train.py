@@ -49,17 +49,17 @@ def evaluate(y_true, y_pred) -> dict:
     }
 
 
-def load_split(test_days: int) -> tuple:
+def load_split(test_days: int, processed_dir: Path = PROCESSED_DIR) -> tuple:
     """Load feature definitions and split strictly by date."""
     if test_days < 1:
         raise ValueError("test-days must be positive")
-    report = json.loads((PROCESSED_DIR / "preprocess_report.json").read_text(encoding="utf-8"))
+    report = json.loads((processed_dir / "preprocess_report.json").read_text(encoding="utf-8"))
     target = report["target_col"]
     cat, num = report["categorical_features"], report["numeric_features"]
     features = cat + num
     assert not LEAKAGE.intersection(features), "Leakage columns in feature list"
     assert target not in features and len(set(features)) == len(features), "Invalid feature list"
-    df = pd.read_csv(PROCESSED_DIR / "featured_sales.csv")
+    df = pd.read_csv(processed_dir / "featured_sales.csv")
     required = set(features + [target, "date", "sku_key", "store_id", "product_id", "category",
                                "rolling_mean_28", "lag_7"])
     if not required.issubset(df.columns):
@@ -90,7 +90,7 @@ def make_pipeline(estimator, cat: list[str], num: list[str], scale: bool = False
     return Pipeline([("prep", prep), ("model", estimator)])
 
 
-def make_models(cat: list[str], num: list[str], seed: int, allow_missing: bool) -> dict:
+def make_models(cat: list[str], num: list[str], seed: int, allow_missing: bool, mode: str = "full") -> dict:
     """Construct the requested estimators, optionally omitting unavailable XGBoost."""
     models = {
         "ridge": make_pipeline(Ridge(alpha=1.0), cat, num, scale=True),
@@ -98,12 +98,15 @@ def make_models(cat: list[str], num: list[str], seed: int, allow_missing: bool) 
             max_iter=300, learning_rate=.05, max_depth=8, random_state=seed,
             early_stopping=False), cat, num, dense=True),
     }
+    if mode not in ("fast", "standard", "full"):
+        raise ValueError("Invalid compute mode")
+    if mode == "fast":
+        return {"ridge": models["ridge"]}
+    if mode == "standard":
+        return models
     try:
         from xgboost import XGBRegressor
-    except ImportError as exc:
-        if not allow_missing:
-            raise RuntimeError("XGBoost is required for the full comparison. "
-                               "Use --allow-missing-xgboost for a separate partial run.") from exc
+    except ImportError:
         print("XGBoost unavailable. Running a separate, incomplete comparison.", flush=True)
         return models
     models["xgboost"] = make_pipeline(XGBRegressor(
@@ -157,14 +160,15 @@ def improvement(baseline: float, model: float) -> float | None:
     return round(100 * (baseline - model) / baseline, 3) if baseline else None
 
 
-def run(test_days: int, seed: int, allow_missing: bool) -> None:
+def run(test_days: int, seed: int, allow_missing: bool, processed_dir: Path = PROCESSED_DIR,
+        model_root: Path = MODEL_DIR, mode: str = "full") -> None:
     """Evaluate on the holdout, then refit the winner on all available rows."""
-    train, test, cutoff, target, cat, num = load_split(test_days)
+    train, test, cutoff, target, cat, num = load_split(test_days, processed_dir)
     features = cat + num
-    models = make_models(cat, num, seed, allow_missing)
-    complete = "xgboost" in models
-    output = PROCESSED_DIR if complete else PROCESSED_DIR / "partial_training"
-    model_dir = MODEL_DIR if complete else MODEL_DIR / "partial_training"
+    models = make_models(cat, num, seed, allow_missing, mode)
+    complete = mode != "full" or "xgboost" in models
+    output = processed_dir if complete else processed_dir / "partial_training"
+    model_dir = model_root if complete else model_root / "partial_training"
     output.mkdir(parents=True, exist_ok=True)
     model_dir.mkdir(parents=True, exist_ok=True)
     x_train, y_train = train[features], train[target]
@@ -198,7 +202,7 @@ def run(test_days: int, seed: int, allow_missing: bool) -> None:
         "baseline_ma28_pred", "baseline_lag7_pred", "best_model_pred", "ridge_pred",
         "hist_gbm_pred", "xgboost_pred"]]
     summary = {
-        "comparison_complete": complete, "missing_models": [] if complete else ["xgboost"],
+        "comparison_complete": complete, "compute_mode": mode, "missing_models": [] if complete else ["xgboost"],
         "split_date": str(cutoff.date()), "test_days": test_days, "seed": seed,
         "train_rows": len(train), "test_rows": len(test),
         "train_date_min": str(train.date.min().date()), "train_date_max": str(train.date.max().date()),
@@ -211,7 +215,7 @@ def run(test_days: int, seed: int, allow_missing: bool) -> None:
     manifest = {"model_name": best_name, "feature_cols": features, "categorical_features": cat,
                 "numeric_features": num, "target_col": target,
                 "trained_max_date": str(test.date.max().date()), "split_date": str(cutoff.date()),
-                "comparison_complete": complete, "missing_models": summary["missing_models"]}
+                "comparison_complete": complete, "compute_mode": mode, "missing_models": summary["missing_models"]}
     eval_path = model_dir / "demand_model_eval.joblib"
     final_path = model_dir / "demand_model.joblib"
     joblib.dump(models[best_name], eval_path, compress=3)
@@ -242,11 +246,14 @@ def main() -> None:
     """Run chronological model training from the command line."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--test-days", type=int, default=60)
+    parser.add_argument("--processed-dir", type=Path, default=PROCESSED_DIR)
+    parser.add_argument("--model-dir", type=Path, default=MODEL_DIR)
+    parser.add_argument("--mode", choices=("fast", "standard", "full"), default="full")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--allow-missing-xgboost", action="store_true",
                         help="Write an explicitly incomplete comparison to partial_training folders if XGBoost is absent.")
     args = parser.parse_args()
-    run(args.test_days, args.seed, args.allow_missing_xgboost)
+    run(args.test_days, args.seed, args.allow_missing_xgboost, args.processed_dir, args.model_dir, args.mode)
 
 
 if __name__ == "__main__":

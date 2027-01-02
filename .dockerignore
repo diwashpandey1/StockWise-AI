@@ -1,0 +1,55 @@
+# Version control and tooling
+.git
+.gitignore
+.github
+Docs
+README.md
+firebase.json
+render.yaml
+start-project.bat
+
+# Virtual environments and caches
+.venv
+Backend/.venv
+venv
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/*.pyd
+.pytest_cache
+.ipynb_checkpoints
+
+# Secrets and credentials
+.env
+.env.*
+Backend/.env
+Backend/.env.*
+Backend/firebase-service-account*.json
+Backend/service-account*.json
+*service-account*.json
+*credential*.json
+*secret*.json
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.keystore
+*.jks
+id_rsa
+id_ed25519
+id_ecdsa
+
+# Local tenant data, raw CSVs, and SQLite DBs
+Data/tenants
+Data/raw
+Data/Raw
+*.db
+
+# Frontend build/deps (deployed separately)
+frontend/node_modules
+frontend/dist
+frontend
+
+# Tests
+Backend/tests

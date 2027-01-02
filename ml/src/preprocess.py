@@ -179,8 +179,11 @@ def make_metadata(sales: pd.DataFrame, products: pd.DataFrame, stores: pd.DataFr
     return meta
 
 
-def run_pipeline(raw_dir: Path, out_dir: Path, warmup_days: int) -> dict:
+def run_pipeline(raw_dir: Path = RAW_DIR, out_dir: Path = OUT_DIR, warmup_days: int = 28,
+                 mode: str = "standard") -> dict:
     """Validate inputs, write outputs, and return the quality report."""
+    if mode not in ("fast", "standard", "full"):
+        raise ValueError("Invalid compute mode")
     sales, products, stores, quality = load_data(raw_dir)
     featured, dropped = make_features(sales, warmup_days)
     metadata = make_metadata(sales, products, stores)
@@ -222,11 +225,12 @@ def main() -> None:
     """Run the preprocessing command line interface."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--raw-dir", type=Path, default=RAW_DIR)
-    parser.add_argument("--out-dir", type=Path, default=OUT_DIR)
+    parser.add_argument("--out-dir", "--processed-dir", dest="out_dir", type=Path, default=OUT_DIR)
+    parser.add_argument("--mode", choices=("fast", "standard", "full"), default="standard")
     parser.add_argument("--warmup-days", type=int, default=28,
                         help="Minimum rows per SKU to trim; at least 28 are required by the lags.")
     args = parser.parse_args()
-    run_pipeline(args.raw_dir.resolve(), args.out_dir.resolve(), args.warmup_days)
+    run_pipeline(args.raw_dir.resolve(), args.out_dir.resolve(), args.warmup_days, args.mode)
 
 
 if __name__ == "__main__":

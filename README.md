@@ -2,6 +2,28 @@
 
 StockWise-AI prepares retail sales and inventory data for demand forecasting and inventory analysis.
 
+## Firebase and Firestore
+
+The frontend includes the Firebase web SDK and a Firestore initializer. The existing `stockwise-ai` web app in `ai-stockwise` is used for the local configuration in `frontend/.env.local`. For another environment, copy `frontend/.env.example` and supply the web app's public configuration values.
+
+Forecasts, historical sales and recommendations remain served by FastAPI. The frontend does not store these arrays in Firestore.
+
+The IndexedDB cache stores successful GET results when `api()` receives a `cacheContext` containing `uid`, `datasetId`, and `datasetVersion`. Pass `forceRefresh: true` to bypass a cached result. Cache helpers support dataset invalidation, user cache clearing and storage statistics. Without a cache context, requests continue directly to FastAPI.
+
+The Firestore API and database must be provisioned before database operations can be used. The local configuration does not establish a working database connection on its own.
+
+## Insights and workspace controls
+
+Open Insights for demand and revenue trends, stockout timing, turnover, store risk and discount analysis. The trend and discount charts use the included demo aggregate snapshot. Regenerate it after changing the demo data with `python -m ml.src.export_demo_insights` from the repository root using the backend Python environment.
+
+Settings, panel ordering and inventory filter presets currently persist in browser storage. The currency selector changes display units without converting amounts. The workspace settings are not synced to Firestore. The backend chart calculations are available in `Backend/app/services/insights_service.py`; a user-scoped HTTP endpoint is not connected.
+
+## Start the application on Windows
+
+Run `start-project.bat` from the repository root. It opens separate terminal windows for the FastAPI backend at http://localhost:8000 and the Vite frontend at http://localhost:5173. Close both windows to stop the servers.
+
+The launcher expects `Backend/.venv` and the frontend dependencies to be present. It reports missing prerequisites without installing anything.
+
 ## Data workflow
 
 The synthetic dataset generator writes three files to `Data/raw/` by default. The preprocessing pipeline reads those files and writes its results to `Data/processed/`.
@@ -41,6 +63,11 @@ For forecasting, split data chronologically. Use the metadata as a current inven
 Metadata revenue uses units sold multiplied by raw price. ABC classes are assigned from cumulative observed revenue across store-product pairs. Pending units are set to zero because the inputs contain no open purchase-order table. Recent windows are measured in calendar days ending on the last input date.
 
 ## Work log
+
+### 2026-12-31 — Project launcher
+
+- Added `start-project.bat` to launch the backend and frontend in separate Windows terminal windows.
+- The launcher checks for backend Python, npm, and Vite before starting the servers.
 
 ### 2026-12-31 — Synthetic data
 

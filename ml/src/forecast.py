@@ -23,10 +23,11 @@ def season_for(month: int) -> str:
     return ("Winter", "Spring", "Summer", "Autumn")[(month % 12) // 3]
 
 
-def load_inputs(allow_partial: bool) -> tuple:
+def load_inputs(allow_partial: bool, processed_dir: Path = PROCESSED_DIR,
+                model_root: Path = MODEL_DIR) -> tuple:
     """Load the selected model and its matching historical evaluation artifacts."""
-    model_dir = MODEL_DIR / "partial_training" if allow_partial else MODEL_DIR
-    eval_dir = PROCESSED_DIR / "partial_training" if allow_partial else PROCESSED_DIR
+    model_dir = model_root / "partial_training" if allow_partial else model_root
+    eval_dir = processed_dir / "partial_training" if allow_partial else processed_dir
     model_path = model_dir / "demand_model.joblib"
     manifest_path = model_dir / "model_manifest.json"
     if not model_path.exists() or not manifest_path.exists():
@@ -37,7 +38,7 @@ def load_inputs(allow_partial: bool) -> tuple:
     if manifest["model_name"] != metrics["best_model"]:
         raise ValueError("Model manifest and evaluation metrics disagree")
     model = joblib.load(model_path)
-    history = pd.read_csv(PROCESSED_DIR / "featured_sales.csv", parse_dates=["date"])
+    history = pd.read_csv(processed_dir / "featured_sales.csv", parse_dates=["date"])
     residuals = pd.read_csv(eval_dir / "test_predictions.csv")
     return model, manifest, metrics, history, residuals, eval_dir
 
@@ -93,7 +94,8 @@ def forecast(model, manifest: dict, metrics: dict, history: pd.DataFrame,
         step = base.copy()
         for name, value in calendar_features(date).items():
             step[name] = value
-        step["weather_condition"] = step["seasonality"].map(weather)
+        step["weather_condition"] = step["seasonality"].map(weather).fillna(
+            history["weather_condition"].mode().iloc[0])
         for lag in (1, 7, 14, 21, 28):
             step[f"lag_{lag}"] = buffer[:, -lag]
         for window in (7, 14, 28):
@@ -140,22 +142,30 @@ def forecast(model, manifest: dict, metrics: dict, history: pd.DataFrame,
     return out, summary
 
 
+def run(processed_dir: Path = PROCESSED_DIR, model_root: Path = MODEL_DIR,
+        horizon: int = 60, confidence_z: float = 1.645, allow_partial: bool = False) -> dict:
+    """Generate artifacts in the selected processed directory."""
+    model, manifest, metrics, history, residuals, output = load_inputs(
+        allow_partial, processed_dir, model_root)
+    result, summary = forecast(model, manifest, metrics, history, residuals, horizon, confidence_z)
+    output.mkdir(parents=True, exist_ok=True)
+    result.to_csv(output / "demand_forecasts.csv", index=False, date_format="%Y-%m-%d", float_format="%.2f")
+    (output / "forecast_summary.json").write_text(
+        json.dumps(summary, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    return summary
+
+
 def main() -> None:
     """Write forecast artifacts to the matching processed directory."""
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--processed-dir", type=Path, default=PROCESSED_DIR)
+    parser.add_argument("--model-dir", type=Path, default=MODEL_DIR)
     parser.add_argument("--horizon", type=int, default=60)
     parser.add_argument("--confidence-z", type=float, default=1.645)
     parser.add_argument("--allow-partial", action="store_true")
     args = parser.parse_args()
-    model, manifest, metrics, history, residuals, output = load_inputs(args.allow_partial)
-    result, summary = forecast(model, manifest, metrics, history, residuals, args.horizon, args.confidence_z)
-    output.mkdir(parents=True, exist_ok=True)
-    csv, report = output / "demand_forecasts.csv", output / "forecast_summary.json"
-    result.to_csv(csv, index=False, date_format="%Y-%m-%d", float_format="%.2f")
-    report.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps(summary, indent=2))
-    for path in (csv, report):
-        print(f"{path} | {path.stat().st_size:,} bytes")
+    print(json.dumps(run(args.processed_dir, args.model_dir, args.horizon,
+                         args.confidence_z, args.allow_partial), indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":

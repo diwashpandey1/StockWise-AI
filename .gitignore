@@ -22,9 +22,11 @@ id_ecdsa
 *credential*.json
 *secret*.json
 *service-account*.json
+Backend/firebase-service-account*.json
+Backend/service-account*.json
 frontend/node_modules/
 frontend/dist/
 Data/raw/*.csv
 Data/Raw/*.csv
+Data/tenants/
 ml/models/*.joblib
-

@@ -134,33 +134,33 @@ def summarize(result: pd.DataFrame, service_level: float, metrics: dict) -> dict
             "order_cost_note": "Suggested units multiplied by unit cost, excluding fixed ordering costs."}
 
 
-def main() -> None:
-    """Read forecast artifacts and write inventory recommendations."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--service-level", type=float, default=.95)
-    parser.add_argument("--allow-partial", action="store_true")
-    args = parser.parse_args()
-    output = PROCESSED_DIR / "partial_training" if args.allow_partial else PROCESSED_DIR
-    metadata = pd.read_csv(PROCESSED_DIR / "sku_metadata.csv")
+def run(processed_dir: Path = PROCESSED_DIR, service_level: float = .95,
+        allow_partial: bool = False) -> dict:
+    """Write inventory recommendations for an explicit processed snapshot."""
+    output = processed_dir / "partial_training" if allow_partial else processed_dir
+    metadata = pd.read_csv(processed_dir / "sku_metadata.csv")
     forecasts = pd.read_csv(output / "demand_forecasts.csv")
     metrics = json.loads((output / "model_metrics.json").read_text(encoding="utf-8"))
-    result = calculate_inventory_metrics(metadata, args.service_level, forecasts=forecasts)
-    summary = summarize(result, args.service_level, metrics)
+    result = calculate_inventory_metrics(metadata, service_level, forecasts=forecasts)
+    summary = summarize(result, service_level, metrics)
     assert len(result) == len(metadata) and result["health_status"].isin(STATUSES).all()
     assert result["abc_class"].isin(["A", "B", "C"]).all()
     required = ["safety_stock", "rop", "eoq", "stock_value", "suggested_order_qty", "inventory_turnover"]
     assert np.isfinite(result[required].to_numpy(dtype=float)).all()
     csv, report = output / "inventory_recommendations.csv", output / "inventory_summary.json"
     result.to_csv(csv, index=False, float_format="%.2f", date_format="%Y-%m-%d")
-    report.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps(summary, indent=2))
-    for status, sort_col, ascending in (("Stockout Risk", "days_to_stockout", True),
-                                         ("Dead Stock", "stock_value", False)):
-        print(f"Top 5 {status}")
-        print(result[result["health_status"] == status].sort_values(sort_col, ascending=ascending).head(5)[
-            ["sku_key", "product_name", "current_stock", sort_col, "suggested_order_qty"]].to_string(index=False))
-    for path in (csv, report):
-        print(f"{path} | {path.stat().st_size:,} bytes")
+    report.write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    return summary
+
+
+def main() -> None:
+    """Read forecast artifacts and write inventory recommendations."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--processed-dir", type=Path, default=PROCESSED_DIR)
+    parser.add_argument("--service-level", type=float, default=.95)
+    parser.add_argument("--allow-partial", action="store_true")
+    args = parser.parse_args()
+    print(json.dumps(run(args.processed_dir, args.service_level, args.allow_partial), indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":

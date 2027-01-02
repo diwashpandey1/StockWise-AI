@@ -12,11 +12,59 @@ RAW_DATA_DIR = ROOT_DIR / "Data" / "raw"
 PROCESSED_DATA_DIR = ROOT_DIR / "Data" / "processed"
 MODELS_DIR = ROOT_DIR / "ml" / "models"
 
+DEMO_PROCESSED_DIR = Path(os.getenv("DEMO_PROCESSED_DIR", str(PROCESSED_DATA_DIR)))
+if not DEMO_PROCESSED_DIR.is_absolute():
+    DEMO_PROCESSED_DIR = (BACKEND_DIR / DEMO_PROCESSED_DIR).resolve()
+
+DEMO_MODELS_DIR = Path(os.getenv("DEMO_MODELS_DIR", str(MODELS_DIR)))
+if not DEMO_MODELS_DIR.is_absolute():
+    DEMO_MODELS_DIR = (BACKEND_DIR / DEMO_MODELS_DIR).resolve()
+
+_tenants_dir = Path(os.getenv("TENANTS_DIR", str(ROOT_DIR / "Data" / "tenants")))
+TENANTS_DIR = _tenants_dir if _tenants_dir.is_absolute() else (BACKEND_DIR / _tenants_dir).resolve()
+
+FIREBASE_SERVICE_ACCOUNT_JSON = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON", "").strip() or None
+
+_firebase_sa = os.getenv("FIREBASE_SERVICE_ACCOUNT_PATH", "").strip()
+FIREBASE_SERVICE_ACCOUNT_PATH = (
+    (Path(_firebase_sa) if Path(_firebase_sa).is_absolute() else (BACKEND_DIR / _firebase_sa).resolve())
+    if _firebase_sa
+    else None
+)
+
+MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", str(25 * 1024 * 1024)))
+MAX_UPLOAD_ROWS = int(os.getenv("MAX_UPLOAD_ROWS", "250000"))
+
 _db_path = Path(os.getenv("DB_PATH", str(ROOT_DIR / "Data" / "Stockwise.db")))
 DB_PATH = _db_path if _db_path.is_absolute() else (BACKEND_DIR / _db_path).resolve()
 
-CORS_ORIGINS = [
-    origin.strip()
-    for origin in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
-    if origin.strip()
-]
+DEFAULT_ALLOWED_ORIGINS = (
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:4173",
+    "http://127.0.0.1:4173",
+)
+
+
+def parse_allowed_origins(raw: str | None) -> list[str]:
+    """Parse a comma-separated origins string, defaulting to local Vite/dev URLs."""
+    if raw is None or not raw.strip():
+        return list(DEFAULT_ALLOWED_ORIGINS)
+    origins = [origin.strip().rstrip("/") if origin.strip() != "*" else "*" for origin in raw.split(",") if origin.strip()]
+    return origins or list(DEFAULT_ALLOWED_ORIGINS)
+
+
+_raw_allowed_origins = os.getenv("ALLOWED_ORIGINS")
+if _raw_allowed_origins is None or not _raw_allowed_origins.strip():
+    _raw_allowed_origins = os.getenv("CORS_ORIGINS")
+
+ALLOWED_ORIGINS = parse_allowed_origins(_raw_allowed_origins)
+CORS_ORIGINS = ALLOWED_ORIGINS
+
+ADMIN_UIDS: set[str] = {
+    uid.strip()
+    for uid in os.getenv("ADMIN_UIDS", "").split(",")
+    if uid.strip()
+}
+
+COMPUTE_COOLDOWN_SECONDS = int(os.getenv("COMPUTE_COOLDOWN_SECONDS", "3600"))

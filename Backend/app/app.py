@@ -1,17 +1,50 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .core.config import CORS_ORIGINS
+from .core.config import ALLOWED_ORIGINS
+from .repositories.data_store import store
+from .routes.analytics import router as analytics_router
+from .routes.auth import router as auth_router
+from .routes.datasets import router as datasets_router
 from .routes.health import router as health_router
+from .routes.inventory import router as inventory_router
+from .routes.products import router as products_router
 
-app = FastAPI(title="StockWise-AI API")
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=CORS_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+def cors_allow_credentials(origins: list[str]) -> bool:
+    """Allow credentials only when explicit non-wildcard origins are configured."""
+    return bool(origins) and all(origin and "*" not in origin for origin in origins)
+
+
+def configure_cors(target_app: FastAPI, origins: list[str] | None = None) -> None:
+    """Attach CORSMiddleware once using explicit allowed origins."""
+    resolved = ALLOWED_ORIGINS if origins is None else origins
+    if any(m.cls is CORSMiddleware for m in target_app.user_middleware):
+        return
+    target_app.add_middleware(
+        CORSMiddleware,
+        allow_origins=resolved,
+        allow_credentials=cors_allow_credentials(resolved),
+        allow_methods=["*"],
+        allow_headers=["Authorization", "Content-Type", "X-Dataset-Id"],
+        expose_headers=["Retry-After"],
+    )
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    store.load()
+    yield
+
+
+app = FastAPI(title="StockWise-AI API", lifespan=lifespan)
+configure_cors(app, ALLOWED_ORIGINS)
 
 app.include_router(health_router, prefix="/api")
+app.include_router(auth_router, prefix="/api")
+app.include_router(datasets_router, prefix="/api")
+app.include_router(analytics_router, prefix="/api")
+app.include_router(products_router, prefix="/api")
+app.include_router(inventory_router, prefix="/api")
