@@ -28,11 +28,6 @@ from ..services.synthetic_service import generate_synthetic
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from ml.src import forecast as ml_forecast
-from ml.src import inventory as ml_inventory
-from ml.src import preprocess as ml_preprocess
-from ml.src import train as ml_train
-
 router = APIRouter(prefix="/datasets")
 
 
@@ -206,6 +201,12 @@ def _run_dataset_pipeline(
     processed_dir = dataset_dir / "processed"
     models_dir = dataset_dir / "models"
     try:
+        # Lazy-import heavy ML modules so Uvicorn starts and binds $PORT quickly.
+        from ml.src import forecast as ml_forecast
+        from ml.src import inventory as ml_inventory
+        from ml.src import preprocess as ml_preprocess
+        from ml.src import train as ml_train
+
         _update_job_status(dataset_dir, dataset_id, "processing", "preprocessing")
         ml_preprocess.run_pipeline(raw_dir=raw_dir, out_dir=processed_dir, warmup_days=warmup_days, mode=mode)
 

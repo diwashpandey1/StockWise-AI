@@ -11,7 +11,9 @@ COPY ml /app/ml
 COPY Data/processed/*.csv Data/processed/*.json /app/Data/processed/
 COPY Data/processed/partial_training/*.csv Data/processed/partial_training/*.json /app/Data/processed/partial_training/
 
+ENV PYTHONUNBUFFERED=1
 ENV PYTHONPATH=/app:/app/Backend
 ENV PORT=8000
+EXPOSE 8000
 WORKDIR /app/Backend
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT}"]
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

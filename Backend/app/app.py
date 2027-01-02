@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import logging
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,6 +12,8 @@ from .routes.datasets import router as datasets_router
 from .routes.health import router as health_router
 from .routes.inventory import router as inventory_router
 from .routes.products import router as products_router
+
+logger = logging.getLogger(__name__)
 
 
 def cors_allow_credentials(origins: list[str]) -> bool:
@@ -35,7 +38,10 @@ def configure_cors(target_app: FastAPI, origins: list[str] | None = None) -> Non
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    store.load()
+    try:
+        store.load()
+    except Exception:
+        logger.exception("Failed to load default demo snapshot during startup")
     yield
 
 
