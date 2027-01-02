@@ -42,6 +42,12 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="StockWise-AI API", lifespan=lifespan)
 configure_cors(app, ALLOWED_ORIGINS)
 
+
+@app.get("/", include_in_schema=False)
+def root() -> dict:
+    return {"service": "StockWise-AI API", "status": "ok", "health": "/api/health"}
+
+
 app.include_router(health_router, prefix="/api")
 app.include_router(auth_router, prefix="/api")
 app.include_router(datasets_router, prefix="/api")

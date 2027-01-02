@@ -36,7 +36,11 @@ def resolve_service_account_path(raw: str | Path | None) -> Path | None:
     candidate = Path(expanded)
     if candidate.is_absolute() or expanded.startswith("/"):
         return candidate
-    return (BACKEND_DIR / candidate).resolve()
+    relative = (BACKEND_DIR / candidate).resolve()
+    # Render secret files live at /etc/secrets/<name>; tolerate a missing leading slash.
+    if not relative.exists() and expanded.replace("\\", "/").startswith("etc/secrets/"):
+        return Path("/" + expanded.replace("\\", "/"))
+    return relative
 
 
 FIREBASE_SERVICE_ACCOUNT_JSON = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON", "").strip() or None

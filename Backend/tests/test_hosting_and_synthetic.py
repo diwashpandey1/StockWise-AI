@@ -77,6 +77,18 @@ class HostingConfigTest(unittest.TestCase):
         rel = config.resolve_service_account_path("secrets/service-account.json")
         self.assertEqual(rel, (config.BACKEND_DIR / "secrets" / "service-account.json").resolve())
 
+        missing_slash = config.resolve_service_account_path("etc/secrets/service-account.json")
+        self.assertEqual(missing_slash.as_posix(), "/etc/secrets/service-account.json")
+        self.assertNotIn("Backend", missing_slash.parts)
+
+    def test_root_returns_service_status(self):
+        with TestClient(app) as client:
+            resp = client.get("/")
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        self.assertEqual(body["status"], "ok")
+        self.assertEqual(body["health"], "/api/health")
+
     def test_auth_uses_absolute_service_account_path_as_is(self):
         fake_admin = MagicMock()
         fake_admin._apps = {}
