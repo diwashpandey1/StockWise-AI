@@ -38,9 +38,13 @@ MAX_UPLOAD_ROWS = int(os.getenv("MAX_UPLOAD_ROWS", "250000"))
 _db_path = Path(os.getenv("DB_PATH", str(ROOT_DIR / "Data" / "Stockwise.db")))
 DB_PATH = _db_path if _db_path.is_absolute() else (BACKEND_DIR / _db_path).resolve()
 
-DEFAULT_ALLOWED_ORIGINS = (
+PRODUCTION_ALLOWED_ORIGINS = (
     "https://ai-stockwise.web.app",
     "https://ai-stockwise.firebaseapp.com",
+)
+
+DEFAULT_ALLOWED_ORIGINS = (
+    *PRODUCTION_ALLOWED_ORIGINS,
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "http://localhost:4173",
@@ -49,11 +53,27 @@ DEFAULT_ALLOWED_ORIGINS = (
 
 
 def parse_allowed_origins(raw: str | None) -> list[str]:
-    """Parse a comma-separated origins string, defaulting to local Vite/dev URLs."""
+    """Parse comma-separated origins, keeping explicit production origins allowed.
+
+    If a deployment sets ALLOWED_ORIGINS/CORS_ORIGINS to a localhost-only value
+    (e.g. 'http://localhost:5173'), merge in PRODUCTION_ALLOWED_ORIGINS unless
+    the wildcard '*' is explicitly configured.
+    """
     if raw is None or not raw.strip():
         return list(DEFAULT_ALLOWED_ORIGINS)
-    origins = [origin.strip().rstrip("/") if origin.strip() != "*" else "*" for origin in raw.split(",") if origin.strip()]
-    return origins or list(DEFAULT_ALLOWED_ORIGINS)
+    origins = [
+        origin.strip().rstrip("/") if origin.strip() != "*" else "*"
+        for origin in raw.split(",")
+        if origin.strip()
+    ]
+    if not origins:
+        return list(DEFAULT_ALLOWED_ORIGINS)
+    if "*" in origins:
+        return origins
+    for required in PRODUCTION_ALLOWED_ORIGINS:
+        if required not in origins:
+            origins.append(required)
+    return origins
 
 
 _raw_allowed_origins = os.getenv("ALLOWED_ORIGINS")
