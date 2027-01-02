@@ -23,14 +23,25 @@ if not DEMO_MODELS_DIR.is_absolute():
 _tenants_dir = Path(os.getenv("TENANTS_DIR", str(ROOT_DIR / "Data" / "tenants")))
 TENANTS_DIR = _tenants_dir if _tenants_dir.is_absolute() else (BACKEND_DIR / _tenants_dir).resolve()
 
+def resolve_service_account_path(raw: str | Path | None) -> Path | None:
+    """Normalize FIREBASE_SERVICE_ACCOUNT_PATH without joining absolute paths under BACKEND_DIR."""
+    if raw is None:
+        return None
+    text = str(raw).strip()
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in ("'", '"'):
+        text = text[1:-1].strip()
+    if not text:
+        return None
+    expanded = os.path.expanduser(text)
+    candidate = Path(expanded)
+    if candidate.is_absolute() or expanded.startswith("/"):
+        return candidate
+    return (BACKEND_DIR / candidate).resolve()
+
+
 FIREBASE_SERVICE_ACCOUNT_JSON = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON", "").strip() or None
 
-_firebase_sa = os.getenv("FIREBASE_SERVICE_ACCOUNT_PATH", "").strip()
-FIREBASE_SERVICE_ACCOUNT_PATH = (
-    (Path(_firebase_sa) if Path(_firebase_sa).is_absolute() else (BACKEND_DIR / _firebase_sa).resolve())
-    if _firebase_sa
-    else None
-)
+FIREBASE_SERVICE_ACCOUNT_PATH = resolve_service_account_path(os.getenv("FIREBASE_SERVICE_ACCOUNT_PATH"))
 
 MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", str(25 * 1024 * 1024)))
 MAX_UPLOAD_ROWS = int(os.getenv("MAX_UPLOAD_ROWS", "250000"))

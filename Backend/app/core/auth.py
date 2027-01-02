@@ -90,7 +90,9 @@ def _ensure_firebase_app() -> None:
         )
     if not firebase_admin._apps:
         sa_json = getattr(config, "FIREBASE_SERVICE_ACCOUNT_JSON", None)
-        sa_path = config.FIREBASE_SERVICE_ACCOUNT_PATH
+        sa_path = config.resolve_service_account_path(
+            getattr(config, "FIREBASE_SERVICE_ACCOUNT_PATH", None)
+        )
 
         if sa_json:
             cert_dict = _parse_service_account_json(sa_json)

@@ -14,7 +14,12 @@ class HostingConfigTest(unittest.TestCase):
         self.assertEqual(config.parse_allowed_origins(None), list(config.DEFAULT_ALLOWED_ORIGINS))
         self.assertEqual(
             config.parse_allowed_origins("https://stockwise.web.app/, http://localhost:5173 "),
-            ["https://stockwise.web.app", "http://localhost:5173"],
+            [
+                "https://stockwise.web.app",
+                "http://localhost:5173",
+                "https://ai-stockwise.web.app",
+                "https://ai-stockwise.firebaseapp.com",
+            ],
         )
         self.assertTrue(cors_allow_credentials(["https://stockwise.web.app"]))
         self.assertFalse(cors_allow_credentials(["*"]))
@@ -56,6 +61,39 @@ class HostingConfigTest(unittest.TestCase):
                 auth._ensure_firebase_app()
         self.assertEqual(ctx.exception.status_code, 503)
         self.assertNotIn(secret_marker, str(ctx.exception.detail))
+
+    def test_resolve_service_account_path_preserves_absolute_paths(self):
+        self.assertIsNone(config.resolve_service_account_path(None))
+        self.assertIsNone(config.resolve_service_account_path("   "))
+        self.assertIsNone(config.resolve_service_account_path('""'))
+
+        abs_posix = config.resolve_service_account_path("/etc/secrets/service-account.json")
+        self.assertEqual(abs_posix.as_posix(), "/etc/secrets/service-account.json")
+        self.assertNotIn("Backend", abs_posix.parts)
+
+        quoted_abs = config.resolve_service_account_path('  "/etc/secrets/service-account.json"  ')
+        self.assertEqual(quoted_abs.as_posix(), "/etc/secrets/service-account.json")
+
+        rel = config.resolve_service_account_path("secrets/service-account.json")
+        self.assertEqual(rel, (config.BACKEND_DIR / "secrets" / "service-account.json").resolve())
+
+    def test_auth_uses_absolute_service_account_path_as_is(self):
+        fake_admin = MagicMock()
+        fake_admin._apps = {}
+        fake_creds = MagicMock()
+        raw_path = "/etc/secrets/service-account.json"
+        with (
+            patch.object(auth, "firebase_admin", fake_admin),
+            patch.object(auth, "firebase_auth", object()),
+            patch.object(auth, "credentials", fake_creds),
+            patch.object(config, "FIREBASE_SERVICE_ACCOUNT_JSON", None),
+            patch.object(config, "FIREBASE_SERVICE_ACCOUNT_PATH", f'"{raw_path}"'),
+            patch("pathlib.Path.exists", return_value=True),
+        ):
+            auth._ensure_firebase_app()
+        passed = fake_creds.Certificate.call_args[0][0]
+        self.assertEqual(passed.replace("\\", "/"), raw_path)
+        fake_admin.initialize_app.assert_called_once()
 
 
 class SyntheticEndpointTest(unittest.TestCase):
