@@ -1,7 +1,16 @@
 import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { api, describeApiError, downloadPo, formatCooldown, setApiContextProvider } from '../src/services/api.js'
+import {
+  api,
+  buildApiUrl,
+  describeApiError,
+  downloadPo,
+  formatCooldown,
+  normalizeApiBaseUrl,
+  normalizeApiPath,
+  setApiContextProvider,
+} from '../src/services/api.js'
 import { clearAllCache, getCached, invalidateDatasetCache, setCached } from '../src/services/localCache.js'
 
 const originalFetch = globalThis.fetch
@@ -291,4 +300,23 @@ test('403, 429, and 503 return distinct error metadata and never trigger onSessi
   assert.equal(formatCooldown(120), '2m')
   assert.equal(formatCooldown(3600), '1h')
   assert.equal(formatCooldown(3900), '1h 5m')
+})
+
+test('API base URL and path normalization avoid double /api and default cleanly', () => {
+  assert.equal(normalizeApiBaseUrl('https://stockwise-ai-g5gv.onrender.com///', true), 'https://stockwise-ai-g5gv.onrender.com')
+  assert.equal(normalizeApiBaseUrl('https://stockwise-ai-g5gv.onrender.com/api/', true), 'https://stockwise-ai-g5gv.onrender.com')
+  assert.equal(normalizeApiBaseUrl('', true), 'https://stockwise-ai-g5gv.onrender.com')
+  assert.equal(normalizeApiBaseUrl('', false), 'http://localhost:8000')
+  assert.equal(normalizeApiPath('/api/health'), '/health')
+  assert.equal(normalizeApiPath('health'), '/health')
+  assert.equal(normalizeApiPath('/health'), '/health')
+  assert.equal(normalizeApiPath('/api/datasets/inspect-csv'), '/datasets/inspect-csv')
+  assert.equal(
+    buildApiUrl('/api/health', undefined, 'https://stockwise-ai-g5gv.onrender.com/api/'),
+    'https://stockwise-ai-g5gv.onrender.com/api/health',
+  )
+  assert.equal(
+    buildApiUrl('analytics/dashboard', { days: 30 }, 'https://stockwise-ai-g5gv.onrender.com///'),
+    'https://stockwise-ai-g5gv.onrender.com/api/analytics/dashboard?days=30',
+  )
 })

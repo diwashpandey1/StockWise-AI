@@ -39,6 +39,8 @@ _db_path = Path(os.getenv("DB_PATH", str(ROOT_DIR / "Data" / "Stockwise.db")))
 DB_PATH = _db_path if _db_path.is_absolute() else (BACKEND_DIR / _db_path).resolve()
 
 DEFAULT_ALLOWED_ORIGINS = (
+    "https://ai-stockwise.web.app",
+    "https://ai-stockwise.firebaseapp.com",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "http://localhost:4173",

@@ -1,7 +1,33 @@
 import { getCached, setCached } from './localCache.js'
 
-const API_URL = (import.meta.env?.VITE_API_BASE_URL || import.meta.env?.VITE_API_URL || 'http://localhost:8000')
-  .replace(/\/+$/, '').replace(/\/api$/, '')
+const DEFAULT_PROD_API_BASE_URL = 'https://stockwise-ai-g5gv.onrender.com'
+const DEFAULT_DEV_API_BASE_URL = 'http://localhost:8000'
+
+export function normalizeApiBaseUrl(rawUrl, isProd = false) {
+  const fallback = isProd ? DEFAULT_PROD_API_BASE_URL : DEFAULT_DEV_API_BASE_URL
+  const candidate = typeof rawUrl === 'string' && rawUrl.trim() ? rawUrl.trim() : fallback
+  return candidate.replace(/\/+$/, '').replace(/\/api$/i, '')
+}
+
+export function normalizeApiPath(path = '') {
+  const raw = String(path || '').trim()
+  if (!raw) return '/'
+  const withLeadingSlash = raw.startsWith('/') ? raw : `/${raw}`
+  const strippedApi = withLeadingSlash.replace(/^\/api(?=\/|$)/i, '')
+  return strippedApi ? (strippedApi.startsWith('/') ? strippedApi : `/${strippedApi}`) : '/'
+}
+
+export const API_BASE_URL = normalizeApiBaseUrl(
+  import.meta.env?.VITE_API_BASE_URL || import.meta.env?.VITE_API_URL,
+  Boolean(import.meta.env?.PROD),
+)
+
+export function buildApiUrl(path, params, baseUrl = API_BASE_URL) {
+  const normalizedBase = normalizeApiBaseUrl(baseUrl, Boolean(import.meta.env?.PROD))
+  const normalizedPath = normalizeApiPath(path)
+  return `${normalizedBase}/api${normalizedPath}${queryString(params)}`
+}
+
 const cacheablePath = /^\/(analytics\/(dashboard|abc-analysis|stockout-risk|insights)|products(?:\/[^/]+\/forecast)?)$/
 
 let contextProvider = null
@@ -204,7 +230,8 @@ export async function api(
 ) {
   const ctx = getContext()
   const resolvedMethod = method || (body !== undefined || formData !== undefined ? 'POST' : 'GET')
-  const pathname = path.split('?')[0]
+  const normalizedPath = normalizeApiPath(path)
+  const pathname = normalizedPath.split('?')[0]
   const resolvedDatasetId = datasetId || cacheContext?.datasetId || ctx?.activeDatasetId || 'demo'
   const effectiveCacheContext =
     cacheContext !== undefined
@@ -219,7 +246,7 @@ export async function api(
 
   const cacheParts =
     resolvedMethod === 'GET' && cacheablePath.test(pathname) && effectiveCacheContext
-      ? { ...effectiveCacheContext, cacheKey: cacheKeyFor(path, params) }
+      ? { ...effectiveCacheContext, cacheKey: cacheKeyFor(normalizedPath, params) }
       : null
 
   if (cacheParts && !forceRefresh) {
@@ -228,7 +255,7 @@ export async function api(
     if (cached !== undefined) return cached
   }
 
-  const url = `${API_URL}/api${path}${queryString(params)}`
+  const url = buildApiUrl(normalizedPath, params)
   const response = await fetchWithRetry(
     url,
     async (forcedToken) => {
@@ -258,7 +285,7 @@ export async function api(
 
 export async function downloadPo(params) {
   const ctx = getContext()
-  const url = `${API_URL}/api/inventory/export-po${queryString(params)}`
+  const url = buildApiUrl('/inventory/export-po', params)
   const response = await fetchWithRetry(
     url,
     async (forcedToken) => {
